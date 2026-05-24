@@ -7,9 +7,12 @@ use App\Models\Etiqueta;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 
 class MemeController extends Controller
 {
+    use AuthorizesRequests;
+
     public function index()
     {
         $memes = Meme::with('etiquetas', 'user')->latest()->get();
@@ -42,7 +45,7 @@ class MemeController extends Controller
 
         $meme->etiquetas()->attach($request->etiquetas);
 
-        return redirect()->route('memes.index')->with('success', 'Meme subido correctamente.');
+        return redirect()->route('memes.index')->with('success', 'Ya se subió el meme.');
     }
 
     public function show(Meme $meme)
@@ -54,9 +57,7 @@ class MemeController extends Controller
 
     public function edit(Meme $meme)
     {
-        if (Auth::id() !== $meme->user_id) {
-            abort(403);
-        }
+        $this->authorize('update', $meme);
 
         $etiquetas = Etiqueta::all();
 
@@ -65,9 +66,7 @@ class MemeController extends Controller
 
     public function update(Request $request, Meme $meme)
     {
-        if (Auth::id() !== $meme->user_id) {
-            abort(403);
-        }
+        $this->authorize('update', $meme);
 
         $request->validate([
             'titulo' => 'required|string|max:255',
@@ -77,7 +76,9 @@ class MemeController extends Controller
 
         if ($request->hasFile('archivo')) {
             Storage::disk('public')->delete($meme->archivo);
+
             $ruta = $request->file('archivo')->store('memes', 'public');
+
             $meme->archivo = $ruta;
         }
 
@@ -86,19 +87,17 @@ class MemeController extends Controller
 
         $meme->etiquetas()->sync($request->etiquetas);
 
-        return redirect()->route('memes.index')->with('success', 'Meme actualizado correctamente.');
+        return redirect()->route('memes.index')->with('success', 'Ya se actualizó el meme.');
     }
 
     public function destroy(Meme $meme)
     {
-        if (Auth::id() !== $meme->user_id) {
-            abort(403);
-        }
+        $this->authorize('delete', $meme);
 
         Storage::disk('public')->delete($meme->archivo);
 
         $meme->delete();
 
-        return redirect()->route('memes.index')->with('success', 'Meme eliminado correctamente.');
+        return redirect()->route('memes.index')->with('success', 'Ya se eliminó el meme.');
     }
 }
